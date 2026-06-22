@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>우편 라벨 자동 생성 | 경기도교육청</title>
+<style>
+  :root {
+    --gg-green:#00A650; --gg-red:#E6000A; --gg-blue:#0068B7; --gg-navy:#003087;
+    --gg-light:#EAF4FB; --gg-border:#C8DFF2; --text-dark:#1A2540; --text-mid:#3D5A80;
+    --text-muted:#7A90AA; --bg-main:#F4F8FC; --bg-card:#FFFFFF;
+    --shadow-sm:0 1px 4px rgba(0,72,183,.08); --shadow-md:0 4px 18px rgba(0,72,183,.12);
+    --radius:8px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif;background:var(--bg-main);color:var(--text-dark);min-height:100vh;font-size:14px;}
+  header{background:linear-gradient(135deg,var(--gg-navy),var(--gg-blue));color:#fff;padding:0 28px;height:58px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,48,135,.3);position:sticky;top:0;z-index:100;}
+  .hdr-left{display:flex;align-items:center;gap:14px;}
+  .hdr-logo{width:36px;height:36px;background:var(--gg-green);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:#fff;letter-spacing:-.5px;}
+  .hdr-title{font-size:16px;font-weight:700;letter-spacing:-.3px;}
+  .hdr-sub{font-size:11px;opacity:.65;margin-top:1px;}
+  .hdr-badge{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:4px 12px;font-size:11px;letter-spacing:.3px;}
+  .api-status{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:3px 10px;border-radius:12px;}
+  .api-status.live{background:#e6f9ee;color:#007d3a;}
+  .api-status.fallback{background:#fef3e2;color:#8a5a00;}
+  main{padding:20px 24px 40px;max-width:1320px;margin:0 auto;}
+  .control-row{display:grid;grid-template-columns:320px 1fr 240px;gap:16px;margin-bottom:16px;}
+  .card{background:var(--bg-card);border:1px solid var(--gg-border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:18px;}
+  .card-title{font-size:11px;font-weight:700;color:var(--gg-blue);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--gg-light);display:flex;align-items:center;gap:6px;}
+  .card-title svg{width:13px;height:13px;}
+  /* 진행 단계용 큰 초록색 박스 헤더 */
+  .step-header{display:flex;align-items:center;gap:8px;background:var(--gg-green);color:#fff;font-size:14.4px;font-weight:800;letter-spacing:-.4px;padding:9px 13px;border-radius:8px;margin-bottom:12px;box-shadow:0 3px 10px rgba(0,166,80,.28);}
+  .step-header svg{width:16px;height:16px;flex-shrink:0;}
+  .step-header .step-num{font-size:19px;font-weight:900;line-height:1;}
+  /* 진행 단계용 큰 초록색 버튼 (라벨에 추가) */
+  .btn-step{background:var(--gg-green)!important;color:#fff!important;font-size:13.6px!important;font-weight:800!important;padding:10px!important;box-shadow:0 3px 10px rgba(0,166,80,.28);}
+  .btn-step:hover{background:#007d3a!important;}
+  .btn-step .step-num{font-size:18px;font-weight:900;}
+  /* 단계별 안내 문구 (초보자용 설명) */
+  .step-desc{font-size:11.5px;color:var(--text-mid);background:var(--gg-light);border-radius:6px;padding:7px 10px;margin-bottom:12px;line-height:1.5;}
+  .tab-desc{font-size:11.5px;color:var(--text-mid);margin-bottom:10px;line-height:1.5;}
+  .ctrl-help{font-size:11px;color:var(--text-mid);background:var(--gg-light);border-radius:6px;padding:8px 12px;margin-bottom:10px;line-height:1.7;}
+  .ctrl-help b{color:var(--gg-blue);}
+
+  /* 라벨 검색 */
+  .label-search-wrap{position:relative;margin-bottom:10px;}
+  .label-search-input{width:100%;padding:7px 32px 7px 10px;border:1.5px solid var(--gg-border);border-radius:6px;font-size:12.5px;font-family:inherit;outline:none;transition:border-color .15s;}
+  .label-search-input:focus{border-color:var(--gg-blue);}
+  .label-search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:14px;padding:0;line-height:1;}
+  .label-group-title{font-size:10px;font-weight:700;color:var(--text-muted);letter-spacing:.5px;padding:6px 2px 3px;text-transform:uppercase;}
+  .label-options{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto;padding-right:2px;}
+  .label-options::-webkit-scrollbar{width:4px;}
+  .label-options::-webkit-scrollbar-thumb{background:var(--gg-border);border-radius:2px;}
+  .label-option{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1.5px solid var(--gg-border);border-radius:6px;cursor:pointer;transition:all .15s;font-size:12px;}
+  .label-option:hover{border-color:var(--gg-blue);background:var(--gg-light);}
+  .label-option.active{border-color:var(--gg-blue);background:var(--gg-light);color:var(--gg-blue);}
+  .label-option input[type=radio]{accent-color:var(--gg-blue);flex-shrink:0;}
+  .label-opt-info{flex:1;min-width:0;}
+  .label-opt-name{font-weight:600;font-size:11.5px;}
+  .label-opt-sub{font-size:10px;color:var(--text-muted);margin-top:1px;}
+  .label-spec{font-size:10px;color:var(--text-muted);background:#f0f4fa;padding:2px 5px;border-radius:4px;white-space:nowrap;flex-shrink:0;}
+  .bb-f{background:#E6000A;color:#fff;border-radius:3px;padding:1px 5px;font-size:9px;font-weight:700;}
+  .bb-a{background:#00A650;color:#fff;border-radius:3px;padding:1px 5px;font-size:9px;font-weight:700;}
+  .bb-i{background:#7B2D8B;color:#fff;border-radius:3px;padding:1px 5px;font-size:9px;font-weight:700;}
+  .no-result{text-align:center;padding:20px;color:var(--text-muted);font-size:12px;}
+
+  /* 입력 */
+  .input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .input-group{display:flex;flex-direction:column;gap:5px;}
+  .input-group.full{grid-column:1/-1;}
+  label.field-label{font-size:11.5px;font-weight:600;color:var(--text-mid);}
+  .search-wrap{position:relative;}
+  input[type=text],input[type=search],select,textarea{width:100%;padding:8px 10px;border:1.5px solid var(--gg-border);border-radius:6px;font-size:13px;font-family:inherit;color:var(--text-dark);background:#fff;transition:border-color .15s;outline:none;}
+  input:focus,select:focus,textarea:focus{border-color:var(--gg-blue);}
+  .search-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:var(--gg-blue);border:none;border-radius:4px;padding:4px 10px;color:#fff;font-size:11px;cursor:pointer;font-family:inherit;font-weight:600;}
+  .search-btn:hover{background:var(--gg-navy);}
+  .school-result{position:absolute;top:calc(100% + 2px);left:0;right:0;background:#fff;border:1.5px solid var(--gg-blue);border-radius:6px;box-shadow:var(--shadow-md);max-height:180px;overflow-y:auto;z-index:50;}
+  .school-result-item{padding:7px 12px;font-size:12.5px;cursor:pointer;border-bottom:1px solid #f0f4fa;transition:background .1s;}
+  .school-result-item:hover{background:var(--gg-light);}
+  .school-result-item .sch-addr{font-size:10.5px;color:var(--text-muted);margin-top:1px;}
+  .school-result-item:last-child{border-bottom:none;}
+  .found-info{background:var(--gg-light);border:1px solid var(--gg-border);border-radius:6px;padding:8px 10px;font-size:11.5px;color:var(--text-mid);line-height:1.6;min-height:40px;}
+  .found-info .hi{color:var(--gg-blue);font-weight:600;}
+  .api-src-badge{display:inline-block;background:var(--gg-green);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:3px;margin-left:5px;vertical-align:middle;}
+
+  /* 수신인 */
+  .recipient-list{display:flex;flex-direction:column;gap:6px;}
+  .recipient-row{display:flex;gap:6px;align-items:center;}
+  .recipient-row input{flex:1;}
+  .btn-del{background:none;border:1.5px solid #e0e0e0;border-radius:4px;padding:6px 8px;cursor:pointer;color:#aaa;font-size:12px;line-height:1;}
+  .btn-del:hover{border-color:var(--gg-red);color:var(--gg-red);}
+  .btn-add-r{background:none;border:1.5px dashed var(--gg-border);border-radius:6px;padding:7px;color:var(--text-muted);font-size:12px;cursor:pointer;width:100%;font-family:inherit;transition:all .15s;}
+  .btn-add-r:hover{border-color:var(--gg-blue);color:var(--gg-blue);}
+
+  /* 버튼 */
+  .action-panel{display:flex;flex-direction:column;gap:10px;}
+  .btn{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;transition:all .15s;border:none;width:100%;}
+  .btn svg{width:15px;height:15px;flex-shrink:0;}
+  .btn-primary{background:var(--gg-blue);color:#fff;}
+  .btn-primary:hover{background:var(--gg-navy);}
+  .btn-green{background:var(--gg-green);color:#fff;}
+  .btn-green:hover{background:#007d3a;}
+  .btn-outline{background:#fff;color:var(--text-mid);border:1.5px solid var(--gg-border);}
+  .btn-outline:hover{border-color:var(--gg-blue);color:var(--gg-blue);background:var(--gg-light);}
+
+  .upload-zone{border:2px dashed var(--gg-border);border-radius:6px;padding:14px 10px;text-align:center;cursor:pointer;transition:all .15s;color:var(--text-muted);font-size:12px;position:relative;}
+  .upload-zone:hover{border-color:var(--gg-blue);color:var(--gg-blue);background:var(--gg-light);}
+  .upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+  .save-name-wrap{display:flex;flex-direction:column;gap:5px;}
+  .save-name-wrap label{font-size:11.5px;font-weight:600;color:var(--text-mid);}
+
+  /* 미리보기 */
+  .preview-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .preview-title{font-size:13px;font-weight:700;color:var(--text-mid);display:flex;align-items:center;gap:7px;}
+  .preview-meta{font-size:11px;color:var(--text-muted);}
+  .adjust-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .adjust-group{display:flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--gg-border);border-radius:6px;padding:4px 8px;font-size:11.5px;color:var(--text-mid);}
+  .adjust-group label{font-weight:600;white-space:nowrap;}
+  .adjust-group input[type=number]{width:56px;padding:3px 6px;font-size:11.5px;border:1px solid var(--gg-border);border-radius:4px;}
+  .adjust-group select{padding:3px 6px;font-size:11.5px;border:1px solid var(--gg-border);border-radius:4px;}
+  .preview-canvas{background:#fff;border:1px solid #dde6f0;border-radius:var(--radius);box-shadow:var(--shadow-md);overflow:hidden;}
+  .a4-sheet{width:100%;position:relative;background:#fff;}
+  .a4-inner{position:absolute;inset:0;}
+  .label-grid{display:grid;}
+  .label-cell{border:.5px dashed #cdd8ea;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:4px 8px;overflow:hidden;}
+  .label-cell.filled{background:#fff;}
+  .label-cell.empty{background:#fafbfc;}
+  .label-cell.filled [contenteditable]:hover{background:rgba(0,104,183,.05);border-radius:2px;}
+  .label-cell.filled [contenteditable]:focus{background:rgba(0,104,183,.08);border-radius:2px;}
+  .label-zip{font-size:9px;color:var(--text-muted);letter-spacing:1px;margin-bottom:1px;}
+  .label-addr{font-size:9.5px;color:var(--text-dark);line-height:1.35;margin-bottom:1px;}
+  .label-name{font-size:11px;font-weight:700;color:var(--text-dark);}
+  .label-rcpt{font-size:8.5px;color:var(--gg-blue);font-weight:600;margin-left:3px;opacity:.7;}
+  .start-cell-picker{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-mid);}
+  .start-cell-picker input[type=number]{width:52px;padding:3px 6px;font-size:11.5px;border:1px solid var(--gg-border);border-radius:4px;}
+  .status-bar{background:var(--gg-light);border:1px solid var(--gg-border);border-radius:6px;padding:8px 12px;font-size:12px;color:var(--text-mid);margin-top:10px;display:flex;align-items:center;gap:6px;}
+  .status-bar.ok{border-color:var(--gg-green);color:#007d3a;background:#f0faf4;}
+  .status-bar.err{border-color:var(--gg-red);color:var(--gg-red);background:#fff5f5;}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0;}
+  .tabs{display:flex;gap:0;margin-bottom:14px;}
+  .tab-btn{flex:1;padding:8px 6px;background:#f0f4fa;border:1.5px solid var(--gg-border);border-right:none;font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;font-family:inherit;transition:all .15s;}
+  .tab-btn:first-child{border-radius:6px 0 0 6px;}
+  .tab-btn:last-child{border-right:1.5px solid var(--gg-border);border-radius:0 6px 6px 0;}
+  .tab-btn.active{background:var(--gg-blue);color:#fff;border-color:var(--gg-blue);z-index:1;}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .api-notice{background:#fffbeb;border:1px solid #f5d87a;border-radius:6px;padding:10px 12px;font-size:11.5px;color:#7a5800;line-height:1.6;margin-bottom:10px;}
+  .data-src-box{background:#f0faf4;border:1px solid #b2dfce;border-radius:6px;padding:8px 10px;font-size:10.5px;color:#2d6a4f;line-height:1.6;}
+  @media print{
+    body *{visibility:hidden;}
+    .print-area,.print-area *{visibility:visible;}
+    .print-area{position:fixed;inset:0;background:#fff;}
+    header,.control-row,.preview-header,.adjust-toolbar,.status-bar,.ctrl-help,.step-header{display:none!important;}
+    .preview-canvas{box-shadow:none;border:none;border-radius:0;}
+    .label-cell{border:.5px solid #ccc;}
+  }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="hdr-left">
+    <div class="hdr-logo">경기</div>
+    <div>
+      <div class="hdr-title">우편 발송 라벨 자동 생성기</div>
+      <div class="hdr-sub">ⓒ 경기도교육청미래과학교육원 · earthssss@korea.kr</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="apiStatusBadge" class="api-status fallback" style="display:none;">🔄 샘플 데이터</span>
+    <div class="hdr-badge">Gyeonggi Education Office · 2026</div>
+  </div>
+</header>
+
+<main>
+  <div class="control-row">
+
+    <!-- 패널1: 라벨 폼 선택 + 검색 -->
+    <div class="card">
+      <div class="step-header">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="4" rx="1"/><rect x="9" y="1" width="6" height="4" rx="1"/><rect x="1" y="7" width="6" height="4" rx="1"/><rect x="9" y="7" width="6" height="4" rx="1"/><rect x="1" y="13" width="6" height="2" rx="1"/><rect x="9" y="13" width="6" height="2" rx="1"/></svg>
+        <span class="step-num">①</span> 라벨 폼 선택
+      </div>
+      <div class="step-desc">사용하실 라벨 종류를 선택하세요.</div>
+      <div class="label-search-wrap">
+        <input type="text" class="label-search-input" id="labelSearchInput"
+          placeholder="모델명 검색 (예: 3107, v3240, 애니라벨, 주소용…)"
+          oninput="filterLabels(this.value)">
+        <button class="label-search-clear" onclick="clearLabelSearch()" title="검색 지우기">✕</button>
+      </div>
+      <div class="label-options" id="labelOptionsList"></div>
+    </div>
+
+    <!-- 패널2: 정보 입력 -->
+    <div class="card">
+      <div class="step-header">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 3a1 1 0 011-1h10a1 1 0 011 1v2a1 1 0 01-1 1H3a1 1 0 01-1-1V3zm0 5a1 1 0 011-1h10a1 1 0 011 1v2a1 1 0 01-1 1H3a1 1 0 01-1-1V8zm0 5a1 1 0 011-1h5a1 1 0 010 2H3a1 1 0 01-1-1z"/></svg>
+        <span class="step-num">②</span> 우편 수신인 정보 입력
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('manual')">②-1 ✏️ 직접 입력</button>
+        <button class="tab-btn" onclick="switchTab('file')">②-2 📂 파일 업로드</button>
+      </div>
+
+      <!-- 직접 입력 -->
+      <div class="tab-panel active" id="tab-manual">
+        <div class="tab-desc">수신인 파일이 없는 경우 직접 입력하세요.</div>
+        <div class="input-grid">
+          <div class="input-group full">
+            <label class="field-label">학교명 검색</label>
+            <div class="search-wrap">
+              <input type="search" id="schoolSearch"
+                placeholder="학교명을 입력하세요 (예: 수원초등학교)"
+                autocomplete="off"
+                oninput="onSchoolInput(this.value)"
+                onkeydown="if(event.key==='Enter')searchSchool()">
+              <button class="search-btn" onclick="searchSchool()"><span id="searchBtnTxt">검색</span></button>
+              <div class="school-result" id="schoolResult" style="display:none"></div>
+            </div>
+          </div>
+          <div class="input-group full">
+            <label class="field-label">자동 입력된 주소 정보</label>
+            <div class="found-info" id="foundInfo">학교를 검색하면 주소와 우편번호가 자동으로 입력됩니다.</div>
+          </div>
+          <div class="input-group full">
+            <label class="field-label">수신인 (받는 사람)</label>
+            <div class="recipient-list" id="recipientList">
+              <div class="recipient-row">
+                <input type="text" placeholder="예: 교장 선생님 귀중" class="recipient-input">
+                <button class="btn-del" onclick="delRecipient(this)">✕</button>
+              </div>
+            </div>
+            <button class="btn-add-r" onclick="addRecipient()">＋ 수신인 추가</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn btn-step" onclick="addToQueue()" style="flex:1;">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 010 2H9v4a1 1 0 01-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+            <span class="step-num">③</span> 라벨에 추가
+          </button>
+          <button class="btn btn-outline" onclick="clearCurrent()" style="flex:1">초기화</button>
+        </div>
+      </div>
+
+      <!-- 파일 업로드 -->
+      <div class="tab-panel" id="tab-file">
+        <div class="tab-desc">수신인 정보가 정리된 엑셀 파일이 있다면 업로드하세요.</div>
+        <div class="api-notice">
+          📋 <strong>파일 형식 안내</strong><br>
+          xlsx, xls, csv 파일을 업로드하면 정보가 반영됩니다.<br>
+          1행(헤더)에 <code>학교</code>나 <code>수신</code>이 포함되면 어느 열에 있어도 자동 탐지합니다.<br>
+          헤더가 없거나 다른 이름이면 A열=학교명, B열=수신인으로 처리합니다.
+        </div>
+        <div class="upload-zone">
+          <input type="file" accept=".csv,.txt,.xlsx,.xls" onchange="handleFileUpload(this)">
+          <div style="font-size:24px;margin-bottom:6px">📁</div>
+          <div style="font-weight:600;margin-bottom:3px">파일 드래그 또는 클릭하여 업로드</div>
+          <div style="font-size:10.5px">CSV (.csv) 또는 엑셀 (.xlsx / .xls) — 학교명, 수신인 컬럼 포함</div>
+        </div>
+        <div id="filePreview" style="display:none;margin-top:10px">
+          <div style="font-size:11.5px;font-weight:600;color:var(--text-mid);margin-bottom:6px">업로드된 목록</div>
+          <div id="fileList" style="max-height:140px;overflow-y:auto;font-size:12px;border:1px solid var(--gg-border);border-radius:6px;padding:6px 10px;background:#fafbfc;line-height:1.8"></div>
+          <button class="btn btn-primary" onclick="processFile()" style="margin-top:8px;width:100%">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 010 2H9v4a1 1 0 01-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+            전체 라벨 생성
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 패널3: 저장/인쇄 -->
+    <div class="card action-panel">
+      <div class="step-header">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2a2 2 0 012-2h8a2 2 0 012 2v12l-6-3-6 3V2z"/></svg>
+        <span class="step-num">⑤</span> 저장 및 인쇄
+      </div>
+      <div class="save-name-wrap">
+        <label>저장 파일명</label>
+        <input type="text" id="saveName" placeholder="예: 2026 메타버스 개발위원" value="2026 메타버스 개발위원">
+      </div>
+      <button class="btn btn-green" onclick="downloadHTML()">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a.5.5 0 01.5.5v7.793l2.146-2.147a.5.5 0 01.708.708l-3 3a.5.5 0 01-.708 0l-3-3a.5.5 0 11.708-.708L7.5 9.293V1.5A.5.5 0 018 1z"/><path d="M2 11.5a.5.5 0 01.5-.5h1a.5.5 0 010 1H3v2h10v-2h-.5a.5.5 0 010-1h1a.5.5 0 01.5.5v2.5a1 1 0 01-1 1H3a1 1 0 01-1-1v-2.5z"/></svg>
+        HTML로 저장
+      </button>
+      <button class="btn" style="background:#E6000A;color:#fff;" onclick="printLabels()">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2.5 8a.5.5 0 100-1 .5.5 0 000 1z"/><path d="M5 1a2 2 0 00-2 2v2H2a2 2 0 00-2 2v3a2 2 0 002 2h1v1a2 2 0 002 2h6a2 2 0 002-2v-1h1a2 2 0 002-2V7a2 2 0 00-2-2h-1V3a2 2 0 00-2-2H5zM4 3a1 1 0 011-1h6a1 1 0 011 1v2H4V3zm1 5a2 2 0 00-2 2v1H2a1 1 0 01-1-1V7a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 01-1 1h-1v-1a2 2 0 00-2-2H5zm7 2v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3a1 1 0 011-1h6a1 1 0 011 1z"/></svg>
+        인쇄
+      </button>
+      <button class="btn btn-primary" onclick="clearAll()">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 5.5A.5.5 0 016 6v6a.5.5 0 01-1 0V6a.5.5 0 01.5-.5zm2.5 0a.5.5 0 01.5.5v6a.5.5 0 01-1 0V6a.5.5 0 01.5-.5zm3 .5a.5.5 0 00-1 0v6a.5.5 0 001 0V6z"/><path fill-rule="evenodd" d="M14.5 3a1 1 0 01-1 1H13v9a2 2 0 01-2 2H5a2 2 0 01-2-2V4h-.5a1 1 0 010-2H6a1 1 0 011-1h2a1 1 0 011 1h3.5a1 1 0 011 1zM4.118 4L4 4.059V13a1 1 0 001 1h6a1 1 0 001-1V4.059L11.882 4H4.118zM2.5 3a.5.5 0 000 1h11a.5.5 0 000-1h-11z"/></svg>
+        전체 초기화
+      </button>
+      <hr style="border:none;border-top:1px solid var(--gg-border)">
+      <div style="font-size:11.5px;font-weight:600;color:var(--text-mid);margin-bottom:6px">라벨 현황</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div style="background:var(--gg-light);border-radius:6px;padding:8px;text-align:center">
+          <div style="font-size:20px;font-weight:800;color:var(--gg-blue)" id="countFilled">0</div>
+          <div style="font-size:10px;color:var(--text-muted)">입력된 라벨</div>
+        </div>
+        <div style="background:var(--gg-light);border-radius:6px;padding:8px;text-align:center">
+          <div style="font-size:20px;font-weight:800;color:var(--text-muted)" id="countTotal">0</div>
+          <div style="font-size:10px;color:var(--text-muted)">전체 칸</div>
+        </div>
+      </div>
+      <div class="data-src-box">
+        <strong>📡 데이터 출처</strong><br>
+        경기데이터드림 · 경기도 초중고등학교 현황<br>
+        <span style="color:var(--text-muted)">KEY: 0ee7dd34…1192e</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 미리보기 -->
+  <div class="card">
+    <div class="step-header">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2a1 1 0 011-1h12a1 1 0 011 1v12a1 1 0 01-1 1H2a1 1 0 01-1-1V2zm2 0v12h10V2H3z"/></svg>
+      <span class="step-num">④</span> A4 라벨 미리보기
+      <span class="preview-meta" id="previewMeta" style="color:rgba(255,255,255,.85);font-weight:600;margin-left:4px;">라벨 폼 선택 후 표시됩니다</span>
+    </div>
+    <div class="preview-header">
+      <div class="adjust-toolbar">
+        <div class="start-cell-picker">
+          <span>시작 위치:</span>
+          <input type="number" id="startCell" min="1" max="99" value="1" onchange="renderPreview()"> 번 칸부터
+        </div>
+        <div class="adjust-group">
+          <label>글자 크기:</label>
+          <input type="number" id="fontSizeAdj" value="30" min="6" max="30" step="0.5" onchange="renderPreview()"> pt
+        </div>
+        <div class="adjust-group">
+          <label>여백:</label>
+          <input type="number" id="paddingAdj" value="0" min="-3" max="50" onchange="renderPreview()"> px
+        </div>
+        <button id="autoFitBtn" onclick="toggleAutoFit()"
+          style="display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:6px;border:1.5px solid var(--gg-border);background:#fff;font-size:11.5px;font-weight:600;color:var(--text-mid);cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap;"
+          title="활성화 시 긴 주소를 자동으로 축소해 칸에 맞춥니다">
+          ⚡ 자동맞춤 <span id="autoFitState" style="font-size:10px;padding:1px 6px;border-radius:10px;background:#eee;color:#888;margin-left:2px;">OFF</span>
+        </button>
+        <div class="adjust-group">
+          <label>페이지:</label>
+          <select id="pageSelect" onchange="renderPreview()"><option value="0">1 페이지</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="ctrl-help">
+      <b>시작 위치</b> 라벨을 인쇄할 첫 칸 번호 (이미 사용한 라벨지는 다음 칸부터) ·
+      <b>글자 크기</b> 라벨에 인쇄되는 글씨 크기(pt) ·
+      <b>여백</b> 글자와 칸 테두리 사이 간격(px) ·
+      <b>자동맞춤</b> 켜면 긴 주소를 칸에 맞게 자동으로 축소 ·
+      <b>페이지</b> 라벨이 여러 장일 때 미리 볼 페이지 선택
+    </div>
+    <div class="preview-canvas print-area" id="previewCanvas">
+      <div class="a4-sheet" id="a4Sheet">
+        <div class="a4-inner"><div class="label-grid" id="labelGrid"></div></div>
+      </div>
+    </div>
+    <div class="status-bar" id="statusBar"><div class="dot"></div>라벨을 추가하면 미리보기가 업데이트됩니다.</div>
+  </div>
+
+  <!-- ===== API 디버그 패널 ===== -->
+  <div class="card" style="margin-top:16px">
+    <div class="card-title" style="cursor:pointer;user-select:none" onclick="toggleDbg()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 0a.5.5 0 0 1 .5.5V3h3V.5a.5.5 0 0 1 1 0V3h1a.5.5 0 0 1 .5.5v3.5h.5a.5.5 0 0 1 0 1H12v2h.5a.5.5 0 0 1 0 1H12v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2h-.5a.5.5 0 0 1 0-1H4v-2h-.5a.5.5 0 0 1 0-1H4V3.5A.5.5 0 0 1 4.5 3H6V.5A.5.5 0 0 1 6 0z"/></svg>
+      🔍 API 연결 진단 로그
+      <span style="margin-left:auto;font-size:10px;font-weight:400;color:var(--text-muted)">클릭하여 열기/닫기</span>
+    </div>
+    <div id="dbgPanel" style="display:none">
+      <div style="font-size:11.5px;color:var(--text-mid);margin-bottom:8px;line-height:1.6;background:#fffbeb;border:1px solid #f5d87a;border-radius:6px;padding:8px 10px">
+        ① 학교를 검색하면 아래에 상세 통신 로그가 표시됩니다.<br>
+        ② 로그를 복사해서 문의하시면 정확한 원인을 파악할 수 있습니다.
+      </div>
+      <textarea id="dbgOutput" readonly
+        style="width:100%;height:220px;font-family:monospace;font-size:11px;background:#1a2540;color:#a8d8a8;border:none;border-radius:6px;padding:10px;resize:vertical;line-height:1.6"
+        placeholder="검색 후 로그가 여기에 표시됩니다…"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-outline" style="width:auto;padding:6px 14px;font-size:12px"
+          onclick="navigator.clipboard.writeText(document.getElementById('dbgOutput').value).then(()=>alert('로그 복사 완료!'))">
+          📋 로그 복사
+        </button>
+        <button class="btn btn-outline" style="width:auto;padding:6px 14px;font-size:12px" onclick="clearDbg()">
+          🗑 로그 지우기
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function toggleDbg(){
+  const p=document.getElementById('dbgPanel');
+  p.style.display=p.style.display==='none'?'block':'none';
+}
+</script>
+
+<script>
+/* ============================================================
+   라벨 폼 전체 데이터 (폼텍 + 애니라벨 + 아이라벨)
+   ============================================================ */
+const ALL_FORMS = [
+  // 폼텍 주소용
+  {id:'LS3100',brand:'폼텍',type:'주소용',name:'LS-3100',cols:1,rows:5, w:192,  h:57  },
+  {id:'LS3102',brand:'폼텍',type:'주소용',name:'LS-3102',cols:2,rows:7, w:99.1, h:38.1},
+  {id:'LS3104',brand:'폼텍',type:'주소용',name:'LS-3104',cols:2,rows:5, w:99.1, h:57  },
+  {id:'LS3106',brand:'폼텍',type:'주소용',name:'LS-3106',cols:3,rows:8, w:64,   h:34  },
+  {id:'LS3107',brand:'폼텍',type:'주소용',name:'LS-3107',cols:2,rows:8, w:99.1, h:33.9},
+  {id:'LS3108',brand:'폼텍',type:'주소용',name:'LS-3108',cols:4,rows:12,w:48.5, h:25.4},
+  {id:'LS3109',brand:'폼텍',type:'주소용',name:'LS-3109',cols:2,rows:10,w:99.1, h:27.1},
+  // 폼텍 물류관리
+  {id:'LS3114',brand:'폼텍',type:'물류관리',name:'LS-3114',cols:2,rows:4,w:99.1,h:67.7},
+  {id:'LS3115',brand:'폼텍',type:'물류관리',name:'LS-3115',cols:2,rows:3,w:99.1,h:93.1},
+  {id:'LS3116',brand:'폼텍',type:'물류관리',name:'LS-3116',cols:1,rows:4,w:199, h:67.7},
+  {id:'LS3120',brand:'폼텍',type:'물류관리',name:'LS-3120',cols:2,rows:2,w:99.1,h:139 },
+  {id:'LS3130',brand:'폼텍',type:'물류관리',name:'LS-3130',cols:1,rows:2,w:199, h:139 },
+  // 폼텍 분류표기
+  {id:'LS3110',brand:'폼텍',type:'분류표기',name:'LS-3110',cols:9,rows:6, w:22.8,h:12.7},
+  {id:'LS3119',brand:'폼텍',type:'분류표기',name:'LS-3119',cols:9,rows:6, w:22.8,h:12.7},
+  {id:'LS3126',brand:'폼텍',type:'분류표기',name:'LS-3126',cols:6,rows:16,w:32.3,h:16.9},
+  {id:'LS3136',brand:'폼텍',type:'분류표기',name:'LS-3136',cols:8,rows:17,w:22.8,h:8  },
+  // 애니라벨 주소용
+  {id:'v3200',brand:'애니라벨',type:'주소용',name:'v3200',cols:1,rows:5, w:192, h:57  },
+  {id:'v3210',brand:'애니라벨',type:'주소용',name:'v3210',cols:3,rows:8, w:63.5,h:33.9},
+  {id:'v3220',brand:'애니라벨',type:'주소용',name:'v3220',cols:2,rows:7, w:99,  h:38.1},
+  {id:'v3230',brand:'애니라벨',type:'주소용',name:'v3230',cols:2,rows:5, w:99,  h:57  },
+  {id:'v3240',brand:'애니라벨',type:'주소용',name:'v3240',cols:2,rows:8, w:99,  h:33.9},
+  {id:'v3250',brand:'애니라벨',type:'주소용',name:'v3250',cols:2,rows:10,w:99,  h:27.1},
+  {id:'v3260',brand:'애니라벨',type:'주소용',name:'v3260',cols:1,rows:5, w:192, h:57  },
+  {id:'v3270',brand:'애니라벨',type:'주소용',name:'v3270',cols:4,rows:12,w:48.5,h:25.4},
+  // 애니라벨 물류관리
+  {id:'v3310',brand:'애니라벨',type:'물류관리',name:'v3310',cols:2,rows:4,w:99,h:67.7},
+  {id:'v3320',brand:'애니라벨',type:'물류관리',name:'v3320',cols:2,rows:3,w:99,h:93.1},
+  {id:'v3330',brand:'애니라벨',type:'물류관리',name:'v3330',cols:1,rows:4,w:192,h:67.7},
+  {id:'v3340',brand:'애니라벨',type:'물류관리',name:'v3340',cols:2,rows:2,w:99,h:139 },
+  // 애니라벨 분류표기
+  {id:'v3410',brand:'애니라벨',type:'분류표기',name:'v3410',cols:9,rows:6, w:22.8,h:12.7},
+  {id:'v3420',brand:'애니라벨',type:'분류표기',name:'v3420',cols:5,rows:16,w:38.1,h:16.9},
+  // 아이라벨 주소용
+  {id:'IL3107',brand:'아이라벨',type:'주소용',name:'IL-3107',cols:2,rows:8, w:99.1,h:33.9},
+  {id:'IL3106',brand:'아이라벨',type:'주소용',name:'IL-3106',cols:3,rows:8, w:64,  h:34  },
+  {id:'IL3109',brand:'아이라벨',type:'주소용',name:'IL-3109',cols:2,rows:10,w:99.1,h:27.1},
+  // 아이라벨 물류관리
+  {id:'IL3114',brand:'아이라벨',type:'물류관리',name:'IL-3114',cols:2,rows:4,w:99.1,h:67.7},
+];
+
+let currentFormId = 'LS3107';
+function getForm(){ return ALL_FORMS.find(f=>f.id===currentFormId)||ALL_FORMS[4]; }
+
+/* ===== 앱 상태 ===== */
+let labelQueue = [];
+let currentSchool = null;
+let fileData = [];
+const GG_KEY = '0ee7dd3451f644278a15f7f43ed1192e';
+
+/* ===== 샘플 데이터 ===== */
+const SAMPLES = [
+  {name:'수원초등학교',   zip:'16259',addr:'경기도 수원시 팔달구 효원로 1',type:'초등학교'},
+  {name:'수원중학교',     zip:'16488',addr:'경기도 수원시 팔달구 중부대로 219',type:'중학교'},
+  {name:'수원고등학교',   zip:'16337',addr:'경기도 수원시 팔달구 수원천로392번길 6',type:'고등학교'},
+  {name:'성남초등학교',   zip:'13529',addr:'경기도 성남시 수정구 성남대로 1148',type:'초등학교'},
+  {name:'분당초등학교',   zip:'13543',addr:'경기도 성남시 분당구 분당로 53',type:'초등학교'},
+  {name:'용인초등학교',   zip:'17019',addr:'경기도 용인시 처인구 중부대로 1199',type:'초등학교'},
+  {name:'안양초등학교',   zip:'14051',addr:'경기도 안양시 만안구 안양로 327',type:'초등학교'},
+  {name:'의정부초등학교', zip:'11721',addr:'경기도 의정부시 민락로 1',type:'초등학교'},
+  {name:'고양초등학교',   zip:'10401',addr:'경기도 고양시 일산동구 중앙로 1275',type:'초등학교'},
+  {name:'평택초등학교',   zip:'17949',addr:'경기도 평택시 평택1로 59',type:'초등학교'},
+  {name:'시흥초등학교',   zip:'14987',addr:'경기도 시흥시 시청로 27',type:'초등학교'},
+  {name:'화성초등학교',   zip:'18273',addr:'경기도 화성시 남양읍 시청로 159',type:'초등학교'},
+  {name:'부천초등학교',   zip:'14547',addr:'경기도 부천시 길주로 210',type:'초등학교'},
+  {name:'광명초등학교',   zip:'14257',addr:'경기도 광명시 시청로 20',type:'초등학교'},
+  {name:'김포초등학교',   zip:'10023',addr:'경기도 김포시 사우중로 1',type:'초등학교'},
+  {name:'파주초등학교',   zip:'10874',addr:'경기도 파주시 시청로 50',type:'초등학교'},
+  {name:'이천초등학교',   zip:'17406',addr:'경기도 이천시 이천로 1',type:'초등학교'},
+  {name:'남양주초등학교', zip:'12186',addr:'경기도 남양주시 다산중앙로 15',type:'초등학교'},
+  {name:'하남초등학교',   zip:'12940',addr:'경기도 하남시 대청로 10',type:'초등학교'},
+  {name:'군포초등학교',   zip:'15831',addr:'경기도 군포시 군포로 591',type:'초등학교'},
+];
+
+function $e(id){return document.getElementById(id);}
+function setStatus(msg,t=''){const b=$e('statusBar');b.className='status-bar'+(t?' '+t:'');b.innerHTML='<div class="dot"></div>'+msg;}
+
+/* ===== 라벨 목록 렌더링 ===== */
+function bb(brand){
+  if(brand==='폼텍')    return '<span class="bb-f">폼텍</span> ';
+  if(brand==='애니라벨') return '<span class="bb-a">애니</span> ';
+  if(brand==='아이라벨') return '<span class="bb-i">아이</span> ';
+  return '';
+}
+function renderLabelList(forms){
+  const con=$e('labelOptionsList');
+  if(!forms.length){con.innerHTML='<div class="no-result">검색 결과가 없습니다.</div>';return;}
+  const groups={};
+  forms.forEach(f=>{
+    const k=f.brand+'/'+f.type;
+    if(!groups[k]) groups[k]={brand:f.brand,type:f.type,items:[]};
+    groups[k].items.push(f);
+  });
+  let html='';
+  Object.values(groups).forEach(g=>{
+    html+=`<div class="label-group-title">${bb(g.brand)}${g.type}</div>`;
+    g.items.forEach(f=>{
+      const act=f.id===currentFormId?' active':'';
+      html+=`<label class="label-option${act}">
+        <input type="radio" name="lf" value="${f.id}"${f.id===currentFormId?' checked':''}>
+        <div class="label-opt-info">
+          <div class="label-opt-name">${bb(f.brand)}${f.name}</div>
+          <div class="label-opt-sub">${f.cols}열×${f.rows}행 = ${f.cols*f.rows}칸</div>
+        </div>
+        <span class="label-spec">${f.w}×${f.h}mm</span>
+      </label>`;
+    });
+  });
+  con.innerHTML=html;
+  con.querySelectorAll('input[name=lf]').forEach(r=>{
+    r.addEventListener('change',e=>{
+      currentFormId=e.target.value;
+      con.querySelectorAll('.label-option').forEach(o=>o.classList.remove('active'));
+      e.target.closest('.label-option').classList.add('active');
+      renderPreview(); updateMeta();
+    });
+  });
+}
+function filterLabels(q){
+  q=q.toLowerCase().replace(/[\s\-]/g,'');
+  if(!q){renderLabelList(ALL_FORMS);return;}
+  renderLabelList(ALL_FORMS.filter(f=>(f.brand+f.name+f.type+String(f.cols*f.rows)).toLowerCase().replace(/[\s\-]/g,'').includes(q)));
+}
+function clearLabelSearch(){$e('labelSearchInput').value='';renderLabelList(ALL_FORMS);}
+
+/* ===== 탭 ===== */
+function switchTab(t){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',(i===0&&t==='manual')||(i===1&&t==='file')));
+  $e('tab-manual').classList.toggle('active',t==='manual');
+  $e('tab-file').classList.toggle('active',t==='file');
+}
+
+/* ===================================================
+   【검색 전략 - 단일 API】
+
+   juso.go.kr (주소기반산업지원서비스) JSONP 방식으로
+   학교명 검색 + 주소·우편번호 한 번에 조회.
+
+   - CORS 우회: <script> 태그 JSONP 방식 (공식 권장)
+   - 경기도 학교에 한정하기 위해 "학교명 경기" 로 검색
+   - 경기데이터드림 API는 주소 필드가 없어 제거
+   =================================================== */
+
+const JUSO_KEY = 'U01TX0FVVEgyMDI2MDYxNjExNTMyMDExOTQzMjI=';
+
+/* JSONP 단일 호출 — keyword로 검색, 결과 배열 반환 */
+function jusoSearch(keyword, countPerPage=10){
+  return new Promise(resolve=>{
+    const cbName=`__juso_cb_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const timer=setTimeout(()=>{
+      delete window[cbName];
+      dbgLog(`[juso 타임아웃] keyword="${keyword}"`);
+      resolve([]);
+    }, 10000);
+
+    window[cbName]=function(data){
+      clearTimeout(timer);
+      delete window[cbName];
+      const errCode=data?.results?.common?.errorCode;
+      const total  =data?.results?.common?.totalCount;
+      dbgLog(`[juso] keyword="${keyword}" → code:${errCode} / ${total}건`);
+      if(errCode!=='0'){
+        dbgLog(`  오류: ${data?.results?.common?.errorMessage}`);
+        resolve([]); return;
+      }
+      resolve(data?.results?.juso||[]);
+    };
+
+    const s=document.createElement('script');
+    s.onerror=()=>{ clearTimeout(timer); delete window[cbName]; dbgLog(`[juso script 로드 실패]`); resolve([]); };
+    s.src=`https://business.juso.go.kr/addrlink/addrLinkApiJsonp.do`
+        +`?confmKey=${encodeURIComponent(JUSO_KEY)}`
+        +`&currentPage=1&countPerPage=${countPerPage}`
+        +`&keyword=${encodeURIComponent(keyword)}`
+        +`&resultType=json`
+        +`&callback=${cbName}`;
+    document.head.appendChild(s);
+    s.onload=()=>setTimeout(()=>s.remove(),100);
+  });
+}
+
+/* juso 결과 → 학교 객체 변환 */
+function jusoToSchool(j, type=''){
+  return {
+    name: j.bdNm || j.roadAddrPart2 || '',
+    zip:  j.zipNo || '',
+    addr: j.roadAddrPart1 || j.roadAddr || '',
+    type
+  };
+}
+
+/* 학교명으로 검색 — "학교명 경기도" 먼저, 결과 없으면 "학교명" 재시도 */
+async function searchByName(keyword){
+  dbgLog(`\n===== 검색: "${keyword}" =====`);
+
+  /* 1차: "학교명 경기도" */
+  let rows = await jusoSearch(`${keyword} 경기도`, 20);
+  dbgLog(`  1차(경기도 한정): ${rows.length}건`);
+
+  /* 결과가 없으면 2차: 학교명만 */
+  if(!rows.length){
+    rows = await jusoSearch(keyword, 20);
+    dbgLog(`  2차(전국): ${rows.length}건`);
+  }
+
+  if(!rows.length) return [];
+
+  /* bdNm(건물명)이 있는 것만 학교로 간주, 없으면 roadAddrPart2로 대체 */
+  const schools = rows
+    .filter(j=> j.bdNm || j.roadAddrPart2)
+    .map(j=>{
+      /* 학교 종류 추정 */
+      const nm=(j.bdNm||'');
+      const type=nm.includes('초등')?'초등학교':nm.includes('중학')?'중학교':nm.includes('고등')?'고등학교':'학교';
+      return jusoToSchool(j, type);
+    })
+    /* 이름 중복 제거 */
+    .filter((v,i,a)=>a.findIndex(x=>x.name===v.name)===i)
+    .filter(v=>v.name);
+
+  dbgLog(`  최종 학교 목록: ${schools.map(s=>s.name).join(', ')}`);
+  return schools;
+}
+
+/* ===== 디버그 로그 ===== */
+let _dbgLines=[];
+function dbgLog(msg){ _dbgLines.push(msg); const el=document.getElementById('dbgOutput'); if(el) el.value=_dbgLines.join('\n'); }
+function clearDbg(){ _dbgLines=[]; const el=document.getElementById('dbgOutput'); if(el) el.value=''; }
+
+/* 하위 호환 — processFile 등에서 사용 */
+async function fetchJusoAddr(schoolName){
+  const rows=await jusoSearch(`${schoolName} 경기도`, 5);
+  if(!rows.length){ const r2=await jusoSearch(schoolName,5); if(!r2.length) return null; const b=r2[0]; return {zip:b.zipNo||'',addr:b.roadAddrPart1||''}; }
+  const short=schoolName.replace(/(초등|중|고등)?학교$/,'');
+  const best=rows.find(j=>(j.bdNm||'').includes(short))||rows[0];
+  return {zip:best.zipNo||'',addr:best.roadAddrPart1||''};
+}
+
+async function searchGG(keyword){
+  return await searchByName(keyword);
+}
+
+/* ===== 학교 검색 ===== */
+let searchTimer;
+function onSchoolInput(v){clearTimeout(searchTimer);if(v.length<2){$e('schoolResult').style.display='none';return;}searchTimer=setTimeout(()=>searchSchool(v),400);}
+
+async function searchSchool(kw){
+  kw=kw||$e('schoolSearch').value.trim();
+  if(!kw)return;
+  clearDbg();
+  dbgLog(`===== 검색 시작: "${kw}" =====`);
+  $e('searchBtnTxt').innerHTML='<span class="spinner"></span>';
+  let results=[], live=false;
+  try{
+    results=await searchGG(kw);
+    if(results.length) live=true;
+  }catch(e){ dbgLog(`[searchGG 예외] ${e.message}`); }
+  if(!results.length){
+    dbgLog(`[API 결과 없음] 샘플 데이터로 전환`);
+    results=SAMPLES.filter(s=>s.name.includes(kw));
+  }
+  dbgLog(`\n===== 최종 결과: ${results.length}건 =====`);
+  $e('searchBtnTxt').textContent='검색';
+  updateBadge(live);
+  showResults(results,live);
+}
+
+function updateBadge(live){
+  const b=$e('apiStatusBadge');
+  b.className='api-status '+(live?'live':'fallback');
+  b.textContent=live?'✅ 주소기반산업지원서비스 실시간':'🔄 샘플 데이터';
+}
+
+function showResults(results,live){
+  const box=$e('schoolResult');
+  if(!results.length){box.innerHTML='<div class="school-result-item" style="color:var(--text-muted)">검색 결과가 없습니다.</div>';box.style.display='block';return;}
+  const srcTag=live?'<span class="api-src-badge">경기DB</span>':'';
+  box.innerHTML=results.map(s=>`
+    <div class="school-result-item" onclick='pickSchool(${JSON.stringify(s)})'>
+      <div>${s.name} <span style="font-size:10.5px;color:var(--gg-blue)">${s.type}</span>${srcTag}</div>
+      <div class="sch-addr">[${s.zip||'우편번호 없음'}] ${s.addr||'주소 없음'}</div>
+    </div>`).join('');
+  box.style.display='block';
+}
+
+function pickSchool(s){
+  currentSchool=typeof s==='string'?JSON.parse(s):s;
+  $e('schoolSearch').value=currentSchool.name;
+  $e('schoolResult').style.display='none';
+  $e('foundInfo').innerHTML=`<span class="hi">[${currentSchool.zip||'없음'}]</span> ${currentSchool.addr||'주소 없음'}<br><span class="hi">학교명:</span> ${currentSchool.name}`;
+  setStatus(`✅ '${currentSchool.name}' 선택됨. 수신인 입력 후 [라벨에 추가]를 누르세요.`,'ok');
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))$e('schoolResult').style.display='none';});
+
+/* ===== 수신인 ===== */
+function addRecipient(){const row=document.createElement('div');row.className='recipient-row';row.innerHTML='<input type="text" placeholder="예: 장학사 귀중" class="recipient-input"><button class="btn-del" onclick="delRecipient(this)">✕</button>';$e('recipientList').appendChild(row);}
+function delRecipient(btn){const l=$e('recipientList');if(l.children.length>1)btn.closest('.recipient-row').remove();}
+
+/* ===== 큐 관리 ===== */
+function addToQueue(){
+  if(!currentSchool){setStatus('⚠ 학교를 먼저 검색하고 선택해주세요.','err');return;}
+  const recs=Array.from(document.querySelectorAll('.recipient-input')).map(i=>i.value.trim()).filter(Boolean);
+  if(!recs.length){setStatus('⚠ 수신인을 한 명 이상 입력해주세요.','err');return;}
+  recs.forEach(r=>labelQueue.push({zip:currentSchool.zip,addr:currentSchool.addr,schoolName:currentSchool.name,recipient:r}));
+  $e('countFilled').textContent=labelQueue.length;
+  renderPreview();
+  setStatus(`✅ ${recs.length}개 라벨 추가 (총 ${labelQueue.length}개)`,'ok');
+}
+function clearCurrent(){
+  currentSchool=null;$e('schoolSearch').value='';
+  $e('foundInfo').innerHTML='학교를 검색하면 주소와 우편번호가 자동으로 입력됩니다.';
+  $e('recipientList').innerHTML='<div class="recipient-row"><input type="text" placeholder="예: 교장 선생님 귀중" class="recipient-input"><button class="btn-del" onclick="delRecipient(this)">✕</button></div>';
+  $e('schoolResult').style.display='none';setStatus('입력 내용이 초기화되었습니다.');
+}
+function clearAll(){labelQueue=[];fileData=[];clearCurrent();$e('countFilled').textContent='0';renderPreview();setStatus('전체 라벨이 초기화되었습니다.');}
+
+/* ===== 파일 업로드 ===== */
+function handleFileUpload(input){
+  const f=input.files[0]; if(!f) return;
+  const ext=f.name.split('.').pop().toLowerCase();
+  if(ext==='xlsx'||ext==='xls'){
+    const rd=new FileReader();
+    rd.onload=e=>parseXLSX(e.target.result);
+    rd.readAsArrayBuffer(f);
+  } else {
+    /* CSV / TXT */
+    const rd=new FileReader();
+    rd.onload=e=>parseCSV(e.target.result);
+    rd.readAsText(f,'UTF-8');
+  }
+}
+
+function parseXLSX(buffer){
+  try{
+    const wb=XLSX.read(buffer,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];          // 첫 번째 시트
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1, defval:''});
+    if(rows.length<2){setStatus('⚠ 엑셀 데이터가 없습니다.','err');return;}
+
+    /* 헤더 행에서 학교명/수신인 열 위치 자동 탐지 */
+    const header=rows[0].map(h=>String(h).trim());
+    let schIdx=header.findIndex(h=>h.includes('학교'));
+    let recIdx=header.findIndex(h=>h.includes('수신')||h.includes('받는'));
+    /* 헤더를 못 찾으면 A열=학교명, B열=수신인 기본값 */
+    if(schIdx<0) schIdx=0;
+    if(recIdx<0) recIdx=1;
+
+    fileData=rows.slice(1)
+      .map(r=>({schoolName:String(r[schIdx]||'').trim(), recipient:String(r[recIdx]||'').trim()}))
+      .filter(d=>d.schoolName&&d.recipient);
+
+    $e('fileList').innerHTML=fileData.map((d,i)=>`<div>${i+1}. <strong>${d.schoolName}</strong> → ${d.recipient}</div>`).join('');
+    $e('filePreview').style.display='block';
+    setStatus(`📂 엑셀에서 ${fileData.length}개 항목을 읽었습니다.`,'ok');
+  }catch(e){
+    setStatus(`⚠ 엑셀 파일 읽기 오류: ${e.message}`,'err');
+  }
+}
+function parseCSV(text){
+  const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(lines.length<2){setStatus('⚠ CSV 데이터가 없습니다.','err');return;}
+  fileData=lines.slice(1).map(l=>{const p=l.split(',');return{schoolName:(p[0]||'').trim(),recipient:(p[1]||'').trim()};}).filter(d=>d.schoolName&&d.recipient);
+  $e('fileList').innerHTML=fileData.map((d,i)=>`<div>${i+1}. <strong>${d.schoolName}</strong> → ${d.recipient}</div>`).join('');
+  $e('filePreview').style.display='block';
+  setStatus(`📂 ${fileData.length}개 항목을 읽었습니다.`,'ok');
+}
+async function processFile(){
+  if(!fileData.length){setStatus('⚠ 파일을 먼저 업로드하세요.','err');return;}
+  setStatus('🔄 학교 주소 조회 중… (시간이 걸릴 수 있습니다)');
+  for(const item of fileData){
+    /* juso.go.kr로 직접 주소 조회 */
+    let addrInfo=await fetchJusoAddr(item.schoolName);
+    /* 실패 시 샘플 데이터 */
+    if(!addrInfo){
+      const s=SAMPLES.find(s=>s.name===item.schoolName);
+      if(s) addrInfo={zip:s.zip,addr:s.addr};
+    }
+    labelQueue.push({
+      zip:addrInfo?.zip||'',
+      addr:addrInfo?.addr||'주소를 찾을 수 없습니다',
+      schoolName:item.schoolName,
+      recipient:item.recipient
+    });
+  }
+  $e('countFilled').textContent=labelQueue.length;
+  renderPreview();setStatus(`✅ ${fileData.length}개 라벨이 추가되었습니다.`,'ok');
+}
+
+/* ===== 메타 ===== */
+function updateMeta(){
+  const f=getForm();
+  $e('previewMeta').textContent=`${f.brand} ${f.name} (${f.cols*f.rows}칸, ${f.cols}열×${f.rows}행 / ${f.w}×${f.h}mm)`;
+  $e('countTotal').textContent=f.cols*f.rows;
+}
+
+/* ===== 자동맞춤 토글 ===== */
+let autoFitOn = false;
+function toggleAutoFit(){
+  autoFitOn = !autoFitOn;
+  const btn  = document.getElementById('autoFitBtn');
+  const state= document.getElementById('autoFitState');
+  if(autoFitOn){
+    btn.style.borderColor='var(--gg-blue)';
+    btn.style.background ='var(--gg-light)';
+    btn.style.color      ='var(--gg-blue)';
+    state.style.background='var(--gg-blue)';
+    state.style.color    ='#fff';
+    state.textContent    ='ON';
+  } else {
+    btn.style.borderColor='var(--gg-border)';
+    btn.style.background ='#fff';
+    btn.style.color      ='var(--text-mid)';
+    state.style.background='#eee';
+    state.style.color    ='#888';
+    state.textContent    ='OFF';
+  }
+  renderPreview();
+}
+
+/* ── 자동맞춤 핵심 함수 ──
+   el : 글자 크기를 조절할 요소
+   cellH : 셀의 clientHeight (DOM에 추가된 뒤 읽은 실제값)
+   maxPt : 시작(최대) 글자 크기
+   minPt : 최소 글자 크기                                    */
+function fitFontSize(el, cellH, cellW, maxPt, minPt=5){
+  let pt = maxPt;
+  el.style.fontSize = pt + 'px';
+  el.style.whiteSpace = 'nowrap';          // 줄바꿈 없이 너비로만 판단
+  while(pt > minPt){
+    if(el.scrollWidth <= cellW) break;     // 너비 안에 들어오면 종료
+    pt -= 0.5;
+    el.style.fontSize = pt + 'px';
+  }
+  el.style.whiteSpace = '';               // 원래대로 복원
+}
+
+/* ── applyAutoFit: 모든 filled 셀에 일괄 적용 ──
+   DOM이 완전히 렌더링된 뒤 셀 크기를 읽어 처리               */
+function applyAutoFit(){
+  const fa = parseFloat($e('fontSizeAdj').value)||30;
+  const bz = Math.max(6, fa-1);
+  const ba = Math.max(6, fa-0.5);
+  const bn = Math.max(6, fa+1);
+
+  document.querySelectorAll('#labelGrid .label-cell.filled').forEach(cell=>{
+    const cellW = cell.clientWidth  - (parseInt(cell.style.paddingLeft)||8)*2;
+    const cellH = cell.clientHeight - (parseInt(cell.style.paddingTop) ||4)*2;
+    if(!cellW || !cellH) return;   // 아직 레이아웃 미완성이면 스킵
+
+    const elZip  = cell.querySelector('.label-zip');
+    const elAddr = cell.querySelector('.label-addr');
+    const elName = cell.querySelector('.label-name');
+    const elRcpt = cell.querySelector('.label-rcpt');
+
+    if(elZip)  fitFontSize(elZip,  cellH, cellW, bz, 5);
+    if(elAddr) fitFontSize(elAddr, cellH, cellW, ba, 5);
+    if(elName) fitFontSize(elName, cellH, cellW, bn, 5);
+    if(elRcpt) fitFontSize(elRcpt, cellH, cellW, bz, 5);
+  });
+}
+
+/* ===== 미리보기 렌더링 ===== */
+function renderPreview(){
+  const form=getForm();
+  const tc=form.cols*form.rows;
+  const sc=parseInt($e('startCell').value)||1;
+  const fa=parseFloat($e('fontSizeAdj').value)||10;
+  const pa=parseInt($e('paddingAdj').value)||0;
+  const pg=parseInt($e('pageSelect').value)||0;
+  const tp=Math.ceil((labelQueue.length+sc-1)/tc)||1;
+  const sel=$e('pageSelect');
+  sel.innerHTML=Array.from({length:tp},(_,i)=>`<option value="${i}">${i+1} 페이지</option>`).join('');
+  sel.value=Math.min(pg,tp-1);
+  const pi=parseInt(sel.value)||0, off=pi*tc, bef=pi===0?sc-1:0;
+  const grid=$e('labelGrid');
+  grid.style.gridTemplateColumns=`repeat(${form.cols},1fr)`;
+  grid.style.gridTemplateRows=`repeat(${form.rows},1fr)`;
+  /* A4 비율 기반 미리보기 크기 설정 */
+  const cw = $e('previewCanvas').clientWidth || 800;
+  const a4 = $e('a4Sheet');
+  a4.style.height = Math.round(cw * 297/210) + 'px';
+
+  /* 라벨 규격 기반 정밀 그리드 설정
+     픽셀 환산: 1mm = cw/210 px */
+  const px = cw / 210;                          // 1mm → px 비율
+  const A4H_PX = Math.round(cw * 297/210);
+  const cellW_px = Math.round(form.w * px);
+  const cellH_px = Math.round(form.h * px);
+  const marginL_px = Math.round(((210 - form.cols*form.w)/2) * px);
+  const marginT_px = Math.round(((297 - form.rows*form.h)/2) * px);
+
+  grid.style.gridTemplateColumns = `repeat(${form.cols}, ${cellW_px}px)`;
+  grid.style.gridTemplateRows    = `repeat(${form.rows}, ${cellH_px}px)`;
+  grid.style.marginLeft  = marginL_px + 'px';
+  grid.style.marginRight = marginL_px + 'px';
+  grid.style.marginTop   = marginT_px + 'px';
+  grid.style.marginBottom= marginT_px + 'px';
+
+  grid.innerHTML='';
+
+  const bz=Math.max(6,fa-1), ba=Math.max(6,fa-0.5), bn=Math.max(6,fa+1);
+
+  for(let i=0;i<tc;i++){
+    const qi=off+i-bef;
+    const isBlank = pi===0 && i<bef;
+    const d = isBlank ? null : (qi>=0&&qi<labelQueue.length ? labelQueue[qi] : null);
+    const cell=document.createElement('div');
+    cell.className='label-cell '+(d?'filled':'empty');
+    cell.style.padding=`${4+pa}px ${8+pa}px`;
+    cell.style.position='relative';
+
+    if(d){
+      /* ── 편집 가능한 필드 3개 ── */
+      const qiRef = qi; // 클로저용 인덱스 고정
+
+      /* 우편번호 */
+      const elZip=document.createElement('div');
+      elZip.className='label-zip';
+      elZip.contentEditable='true';
+      elZip.spellcheck=false;
+      elZip.style.cssText=`font-size:${bz}px;outline:none;cursor:text;min-width:10px;`;
+      elZip.textContent=`📮 ${d.zip}`;
+      elZip.title='클릭하여 편집';
+      elZip.addEventListener('input',()=>{
+        if(labelQueue[qiRef]) labelQueue[qiRef].zip=elZip.textContent.replace('📮','').trim();
+      });
+      elZip.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();elAddr.focus();} });
+
+      /* 주소 */
+      const elAddr=document.createElement('div');
+      elAddr.className='label-addr';
+      elAddr.contentEditable='true';
+      elAddr.spellcheck=false;
+      elAddr.style.cssText=`font-size:${ba}px;outline:none;cursor:text;min-width:10px;`;
+      elAddr.textContent=d.addr;
+      elAddr.title='클릭하여 편집';
+      elAddr.addEventListener('input',()=>{
+        if(labelQueue[qiRef]) labelQueue[qiRef].addr=elAddr.textContent;
+      });
+      elAddr.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();elName.focus();} });
+
+      /* 학교명 + 수신인 행 */
+      const elRow=document.createElement('div');
+      elRow.style.cssText='display:flex;align-items:baseline;gap:2px;';
+
+      const elName=document.createElement('div');
+      elName.className='label-name';
+      elName.contentEditable='true';
+      elName.spellcheck=false;
+      elName.style.cssText=`font-size:${bn}px;outline:none;cursor:text;min-width:10px;`;
+      elName.textContent=d.schoolName;
+      elName.title='클릭하여 편집 (학교명)';
+      elName.addEventListener('input',()=>{
+        if(labelQueue[qiRef]) labelQueue[qiRef].schoolName=elName.textContent;
+      });
+
+      const elRcpt=document.createElement('span');
+      elRcpt.className='label-rcpt';
+      elRcpt.contentEditable='true';
+      elRcpt.spellcheck=false;
+      elRcpt.style.cssText=`font-size:${bz}px;outline:none;cursor:text;min-width:10px;`;
+      elRcpt.textContent=d.recipient;
+      elRcpt.title='클릭하여 편집 (수신인)';
+      elRcpt.addEventListener('input',()=>{
+        if(labelQueue[qiRef]) labelQueue[qiRef].recipient=elRcpt.textContent;
+      });
+
+      elRow.appendChild(elName);
+      elRow.appendChild(elRcpt);
+      cell.appendChild(elZip);
+      cell.appendChild(elAddr);
+      cell.appendChild(elRow);
+
+      /* 편집 중 하이라이트 */
+      [elZip,elAddr,elName,elRcpt].forEach(el=>{
+        el.addEventListener('focus',()=>cell.style.outline='2px solid var(--gg-blue)');
+        el.addEventListener('blur', ()=>cell.style.outline='');
+      });
+
+      /* 자동맞춤은 renderPreview 끝에서 applyAutoFit()으로 일괄 처리 */
+
+    } else if(isBlank){
+      cell.innerHTML='<div style="font-size:9px;color:#ccc;margin:auto">비움</div>';
+    } else {
+      /* 빈 셀: 클릭하면 새 라벨 추가 가능하도록 안내 */
+      cell.style.cursor='default';
+      cell.innerHTML='<div style="font-size:9px;color:#ddd;margin:auto">—</div>';
+    }
+
+    grid.appendChild(cell);
+  }
+  updateMeta(); $e('countFilled').textContent=labelQueue.length;
+
+  /* 자동맞춤: 모든 셀이 DOM에 추가된 후 일괄 실행 */
+  if(autoFitOn) applyAutoFit();
+}
+/* ===== 저장/인쇄 관련 함수 ===== */
+
+/* 라벨 폼 여백 계산 */
+function calcMargins(f){
+  var ml = ((210 - f.cols * f.w) / 2).toFixed(2);
+  var mt = ((297 - f.rows * f.h) / 2).toFixed(2);
+  return { ml: ml, mt: mt };
+}
+
+/* 인쇄용 CSS 생성 — 백틱 없이 문자열 연결 */
+function buildPrintCSS(f, fa, pa){
+  var mg   = calcMargins(f);
+  var cw   = document.getElementById('previewCanvas').clientWidth || 1100;
+  var p2m  = 210 / cw;
+  var bz   = Math.max(0.5, (fa - 1)   * p2m).toFixed(2);
+  var ba   = Math.max(0.5, (fa - 0.5) * p2m).toFixed(2);
+  var bn   = Math.max(0.5, (fa + 1)   * p2m).toFixed(2);
+  var ptMm = ((4 + pa) * p2m).toFixed(2);
+  var plMm = ((8 + pa) * p2m).toFixed(2);
+  return (
+    "body{margin:0;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;}" +
+    ".sheet{width:"+(f.cols*f.w).toFixed(2)+"mm;margin:0 auto;box-sizing:border-box;page-break-after:always;}" +
+    ".grid{display:grid;grid-template-columns:repeat("+f.cols+","+f.w+"mm);grid-template-rows:repeat(auto-fill,"+f.h+"mm);}" +
+    ".cell{width:"+f.w+"mm;height:"+f.h+"mm;border:.5px solid #ccc;" +
+      "padding:"+ptMm+"mm "+plMm+"mm;box-sizing:border-box;" +
+      "display:flex;flex-direction:column;justify-content:center;overflow:hidden;}" +
+    ".zip{font-size:"+bz+"mm;color:#777;letter-spacing:0.05mm;line-height:1.3;}" +
+    ".addr{font-size:"+ba+"mm;color:#222;line-height:1.3;}" +
+    ".name{font-size:"+bn+"mm;font-weight:700;}" +
+    ".rcpt{font-size:"+bz+"mm;color:#0068b7;margin-left:0.5mm;}" +
+    "@media print{@page{size:A4;margin:"+mg.mt+"mm "+mg.ml+"mm;}.cell{border:none !important;}}"
+  );
+}
+function getCSS(){ return buildPrintCSS(getForm(), parseFloat(document.getElementById('fontSizeAdj').value)||30, parseInt(document.getElementById('paddingAdj').value)||0); }
+function getAutoFitCSS(f,fa,pa){ return buildPrintCSS(f,fa,pa); }
+
+/* 인쇄 HTML 생성 */
+function genHTML(){
+  var f   = getForm();
+  var tc  = f.cols * f.rows;
+  var sc  = parseInt(document.getElementById('startCell').value) || 1;
+  var pa  = parseInt(document.getElementById('paddingAdj').value) || 0;
+  var tp  = Math.ceil((labelQueue.length + sc - 1) / tc) || 1;
+  var cw2 = document.getElementById('previewCanvas').clientWidth || 1100;
+  var p2m = 210 / cw2;
+  var cells = autoFitOn ? document.querySelectorAll('#labelGrid .label-cell') : [];
+  var curPg = parseInt(document.getElementById('pageSelect').value) || 0;
+  var toMm = function(pxStr){ return (parseFloat(pxStr)*p2m).toFixed(2)+'mm'; };
+  var h = '';
+  for(var p=0; p<tp; p++){
+    var off=p*tc, bef=p===0?sc-1:0;
+    var useInline = autoFitOn && p===curPg;
+    h += '<div class="sheet"><div class="grid">';
+    for(var i=0; i<tc; i++){
+      var qi = off + i - bef;
+      var d  = (p===0 && i<bef) ? null : (qi>=0 && qi<labelQueue.length ? labelQueue[qi] : null);
+      if(d){
+        var szZ='', szA='', szN='', szR='';
+        var ptV = (( 4+pa)*p2m).toFixed(2)+'mm';
+        var plV = (( 8+pa)*p2m).toFixed(2)+'mm';
+        if(useInline && cells[i]){
+          var eZ=cells[i].querySelector('.label-zip');
+          var eA=cells[i].querySelector('.label-addr');
+          var eN=cells[i].querySelector('.label-name');
+          var eR=cells[i].querySelector('.label-rcpt');
+          if(eZ) szZ='font-size:'+toMm(eZ.style.fontSize||getComputedStyle(eZ).fontSize)+';';
+          if(eA) szA='font-size:'+toMm(eA.style.fontSize||getComputedStyle(eA).fontSize)+';';
+          if(eN) szN='font-size:'+toMm(eN.style.fontSize||getComputedStyle(eN).fontSize)+';';
+          if(eR) szR='font-size:'+toMm(eR.style.fontSize||getComputedStyle(eR).fontSize)+';';
+        }
+        h += '<div class="cell" style="padding:'+ptV+' '+plV+';">' +
+             '<div class="zip" style="'+szZ+'">\uD83D\uDCEE '+d.zip+'</div>' +
+             '<div class="addr" style="'+szA+'">'+d.addr+'</div>' +
+             '<div style="display:flex;align-items:baseline;">' +
+               '<span class="name" style="'+szN+'">'+d.schoolName+'</span>' +
+               '<span class="rcpt" style="'+szR+'">'+d.recipient+'</span>' +
+             '</div></div>';
+      } else {
+        h += '<div class="cell"></div>';
+      }
+    }
+    h += '</div></div>';
+  }
+  return h;
+}
+
+/* 저장 */
+function downloadHTML(){
+  var nm  = document.getElementById('saveName').value.trim() || '\uc6b0\ud3b8\ub77c\ubca8';
+  var f   = getForm();
+  var fa  = parseFloat(document.getElementById('fontSizeAdj').value) || 30;
+  var pa  = parseInt(document.getElementById('paddingAdj').value) || 0;
+  var css = buildPrintCSS(f, fa, pa);
+  var blob = new Blob(
+    ['<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>'+nm+' - '+f.brand+' '+f.name+' \uc6b0\ud3b8\ub77c\ubca8</title><style>'+css+'</style></head><body>'+genHTML()+'</body></html>'],
+    {type:'text/html;charset=utf-8'}
+  );
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nm+'_\uc6b0\ud3b8\ub77c\ubca8.html';
+  a.click();
+  setStatus('\u2705 \''+nm+'_\uc6b0\ud3b8\ub77c\ubca8.html\' \uc800\uc7a5 \uc644\ub8cc', 'ok');
+}
+
+/* 인쇄 */
+function printLabels(){
+  var f   = getForm();
+  var fa  = parseFloat(document.getElementById('fontSizeAdj').value) || 30;
+  var pa  = parseInt(document.getElementById('paddingAdj').value) || 0;
+  var css = buildPrintCSS(f, fa, pa);
+  var inner = genHTML();
+  var w = window.open('', '_blank');
+  w.document.write(
+    '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>'+css+
+    '</style></head><body>'+inner+
+    '<script>window.onload=function(){window.print();}<\/script></body></html>'
+  );
+  w.document.close();
+}
+
+/* ===== 초기화 ===== */
+renderLabelList(ALL_FORMS);
+updateMeta();
+renderPreview();
+window.addEventListener('resize', renderPreview);
+</script>
+</body>
+</html>
